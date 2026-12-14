@@ -1,7 +1,7 @@
 # 智慧农业综合管理平台（V1）前端工程
 
-Vite 6 + Vue 3 前端骨架工程，对应实训模块 2「项目架构设计与工程初始化」。
-本阶段完成工程规范、目录结构、33 个页面的路由与占位骨架，业务逻辑留待后续模块实现。
+Vite 6 + Vue 3 前端工程，对应实训模块 2「项目架构设计与工程初始化」。
+工程规范与目录结构在模块 2 落地，页面实现在后续模块陆续补齐：当前 33 个页面已全部实现，并已接入后端 BFF 契约层，本地联调走真实接口。
 
 ## 在线预览
 
@@ -12,11 +12,11 @@ Vite 6 + Vue 3 前端骨架工程，对应实训模块 2「项目架构设计与
 | 部署基路径 | `/SAMP-zhihuinongye/`（由构建期环境变量 `VITE_BASE` 注入） |
 
 > **这个线上站只是静态演示，不是项目的正式运行形态。**
-> 正式运行以本地前后端联调为准：前端 `npm run dev` + 后端 `samp-server`（Spring Boot）+ MySQL，接口走真实数据库，JWT 鉴权、按钮级权限、限流、幂等这些行为只在那套环境里真实生效。线上站为纯前端 mock，数据在浏览器里生成，没有任何后端。
+> 正式运行以本地前后端联调为准：前端 `npm run dev` + 后端 `samp-server`（Spring Boot 3.2.5）+ MySQL，接口经 BFF 前缀 `/api/bff/v1` 由 Vite 代理转发到后端 8080 端口；JWT 鉴权、按钮级权限、限流、幂等这些行为只在那套环境里真实生效。线上站为纯前端 mock，数据在浏览器里生成，没有任何后端。
 
 运行说明：
 
-- **数据由前端本地提供**：接口由 mock 层拦截，无需后端服务即可运行。
+- **数据由前端本地提供**：静态站用 `VITE_USE_MOCK=true`，接口由 `src/mock/` 拦截，无需后端服务即可运行。
 - **静态托管的登录仅为前端门槛，非服务端认证**：守卫只做路由层拦截，改动浏览器本地存储即可绕过，不能当作安全边界。真实认证见后端仓库 `2522081904/samp-server` 的本地部署说明。
 - 未登录直接访问业务页（例如 `https://2522081904.github.io/SAMP-zhihuinongye/iot/env`）会被拦到登录页，登录成功后自动跳回原地址。
 - 消费者扫码页 `/trace/scan` 按需求允许匿名访问。
@@ -48,15 +48,17 @@ npm run dev          # 启动开发服务器，默认 http://127.0.0.1:5173
 npm run build        # 生产构建，产物输出到 dist/
 npm run preview      # 本地预览构建产物
 npm run lint         # ESLint 检查（--max-warnings 0，不允许 warning）
+npm run smoke        # 冒烟自检：node scripts/mock-smoke.mjs，逐条校验 A01–A30 的 mock 响应
 npm run format       # Prettier 格式化全部文件
 npm run format:check # Prettier 校验（不修改文件）
+node scripts/dump_spec.mjs [输出路径] # 用 mock adapter 探测 A01–A30 的响应形状，导出接口契约快照；缺省写 spec.json 到当前目录，输出文件不入库
 ```
 
 ## 目录结构
 
 ```
 agri-web/
-├─ .env.development        # 开发环境变量（接口前缀 / 上传地址 / mock 开关 / 代理目标）
+├─ .env.development        # 开发环境变量（BFF 前缀 / 上传地址 / mock 开关 / 代理目标）
 ├─ .env.production         # 生产环境变量
 ├─ .editorconfig           # 编辑器统一：utf-8 / LF / 2 空格 / 去尾空格
 ├─ .prettierrc.json        # Prettier 规则
@@ -65,22 +67,30 @@ agri-web/
 ├─ index.html              # 单页入口，挂载点 #app
 ├─ vite.config.js          # 别名 / 代理 / 按需引入 / 分包
 ├─ public/favicon.svg
+├─ scripts/                # 构建与自检脚本：postbuild / mock-smoke / dump_spec / gen-password-seeds
 └─ src/
    ├─ main.js              # 应用入口：挂载 Pinia、Router、全局指令与样式
    ├─ App.vue              # 根组件：Element Plus 中文语言包 + 路由出口
-   ├─ api/                 # 接口层
+   ├─ api/                 # 接口层，共 434 行
    │  ├─ request.js        # axios 实例与统一响应拦截
-   │  └─ modules/          # 按业务域拆分的接口函数（auth/iot/farm/trace/alert/system/commerce/analysis/gis）
+   │  └─ modules/          # 13 个文件、68 个导出函数，按业务域拆分
    ├─ assets/styles/       # variables.scss / reset.scss / index.scss
-   ├─ components/          # 通用组件：AgriPageHeader / AgriTable / AgriEmpty / AgriChart
+   ├─ components/          # 9 个通用组件：AgriChart / AgriEmpty / AgriFormDialog /
+   │                       #   AgriMobileEntry / AgriPageHeader / AgriSearchBar /
+   │                       #   AgriStatCard / AgriStatusTag / AgriTable
    ├─ composables/         # usePagination / useTable
+   ├─ constants/           # permissions.js：权限码与角色的静态定义
    ├─ directives/          # permission.js：v-perm 按钮级权限
    ├─ layouts/             # DefaultLayout（PC 侧边菜单 + 顶栏）/ MobileLayout（底部 tab）
+   ├─ mock/                # 5,558 行本地数据层：adapter / db / handlers / persist
    ├─ router/              # index.js 总装 + menu.js 菜单生成 + modules/ 按模块拆分路由
    ├─ store/               # index.js（createPinia）+ modules/（app/user/iot/farm/alert）
-   ├─ views/               # PC 管理端页面（P001–P030）+ NotFound.vue / Forbidden.vue 错误页
+   ├─ utils/               # session.js：登录令牌与有效期读写
+   ├─ views/               # PC 管理端页面（P001–P030）+ Profile / NotFound / Forbidden
    └─ views-m/             # 移动端与消费者端页面（M001–M003）
 ```
+
+src 下共 48 个 `.vue` 文件：33 个页面 + 9 个通用组件 + 2 个布局 + `App.vue`，合计 37,853 行。
 
 ## 路由与页面约定
 
@@ -90,7 +100,7 @@ agri-web/
 - 模块名以页面清单为准，共 9 个 PC 模块（`登录与鉴权` 只有 P001，走独立布局、不进菜单）：
   `物联网感知监测`（P002–P006、P013）→ `远程智能控制`（P007–P009）→ `数据中心与AI分析`（P010–P012）→ `GIS地理信息`（P014、P024）→ `生产农事管理`（P015–P020）→ `质量安全溯源`（P021–P023）→ `告警消息中心`（P025、P026）→ `产销对接与订单`（P027、P028）→ `系统后台管理`（P029、P030）。
 - 菜单实测为 9 个分组、29 个菜单项；分组顺序在 `src/router/menu.js` 的 `MODULE_ORDER` 中固定，组内按页面编号排序。
-- `/` 重定向到 `/iot/env`，未匹配路径落到 `src/views/NotFound.vue`。
+- `/` 重定向到 `/iot/env`（按登录用户权限取第一个可访问页面），未匹配路径落到 `src/views/NotFound.vue`。
 
 | 编号 | 页面                     | 路由                     | 所属模块         |
 | ---- | ------------------------ | ------------------------ | ---------------- |
@@ -128,19 +138,43 @@ agri-web/
 | M002 | 农事打卡上传页           | `/m/checkin`             | 农户移动端       |
 | M003 | 扫码溯源查询页           | `/trace/scan`            | 质量安全溯源     |
 
+另有 `src/views/Profile.vue`（路由 `/profile`，见 `src/router/modules/system.js`）为登录用户的个人信息自助页，所有角色都可访问、`meta.menu: false` 不进菜单，不计入上表 33 个业务页面。
+
 ## 403 与权限
 
-- 权限集合存在 `src/store/modules/user.js` 的 `profile.permissions` 中，骨架阶段 mock 用户带通配符 `'*'`（全量权限），因此菜单不会被过滤掉。
+- 权限集合来自 `GET /api/bff/v1/auth/me` 返回的 `permissions` 数组，存于 `src/store/modules/user.js` 的 `profile.permissions`（`const permissions = computed(() => profile.value?.permissions || [])`）。
+- 通配符 `'*'` 由后端按角色下发，只有管理员拿到：后端 `web/support/FrontPerms.java` 中 `WILDCARD = "*"`，四个角色硬映射为 ADMIN `["*"]`、OPS 12 个权限码、FARMER 19 个、SUPERVISOR 8 个。前端不再自带全量权限。
 - `userStore.hasPerm(code)` 是唯一的权限判断入口：集合含 `'*'` 时一律放行，否则按权限码精确匹配。
-- 路由级拦截：`src/router/index.js` 的 `beforeEach` 检查 `to.meta.perm`，无权限时跳转 `{ path: '/403', query: { from: to.fullPath } }`。骨架阶段还没有路由声明 `meta.perm`，所以默认全部放行；给敏感路由加上 `meta: { perm: 'system:user:list' }` 即自动生效。
+- 菜单级拦截：`src/router/menu.js` 的 `buildMenuGroups(pcRoutes, hasPerm)` 按 `route.meta.perm` 过滤，没有权限的路由不进侧边栏。
+- 路由级拦截：`src/router/index.js` 的 `beforeEach` 第二关检查 `to.meta.perm`，无权限时跳转 `{ path: '/403', query: { from: to.fullPath } }`；给敏感路由加 `meta: { perm: 'system:user:list' }` 即自动生效。
 - 按钮级拦截：`v-perm="'iot:control'"` 指令（`src/directives/permission.js`）在无权限时移除元素。
 - `/403` 页面为 `src/views/Forbidden.vue`，`meta.menu: false` 不进菜单，页面提供「返回工作台」按钮；它属于错误页，不计入 33 个业务页面。
 
 ## 接口与鉴权约定
 
-- `src/api/request.js` 统一 baseURL 为 `VITE_API_BASE_URL`（开发期 `/api/v1`），请求头自动带 `Authorization: Bearer <token>`，token 存于 `localStorage` 的 `agri_token`。
+- `src/api/request.js` 统一 baseURL 为 `VITE_API_BASE_URL`，开发期为 `/api/bff/v1`；请求头自动带 `Authorization: Bearer <token>`，token 存于 `localStorage` 的 `agri_token`。
 - 后端统一响应体为 `{ code, message, data, requestId, timestamp }`：`code === 0` 时拦截器直接返回 `data`；非 0 时用 `ElMessage.error` 提示并 `reject`；`code === 40101`（登录态失效）清除 token 并跳转 `/login`。
-- 开发期 `/api` 由 Vite 代理到 `VITE_PROXY_TARGET`（默认 `http://127.0.0.1:8080`），用于对接后端联调。
+- 接口层 `src/api/` 共 434 行，`src/api/modules/` 下 13 个文件、68 个导出函数，与后端 BFF 的 68 个端点逐一对齐：
+
+| 模块文件      | 导出函数 | 覆盖内容                     |
+| ------------- | -------- | ---------------------------- |
+| `alarm.js`    | 5        | 告警列表、统计与处置         |
+| `analysis.js` | 5        | 分析总览、AI 诊断、报表      |
+| `auth.js`     | 3        | 登录、当前用户、退出         |
+| `ctl.js`      | 8        | 远程控制、策略、日志、安全锁 |
+| `farm.js`     | 7        | 农事计划、记录、工单         |
+| `gis.js`      | 4        | 地块、边界、空间统计         |
+| `harvest.js`  | 2        | 采收批次                     |
+| `iot.js`      | 4        | 设备、实时数据、历史数据     |
+| `open.js`     | 3        | 消费者扫码等匿名接口         |
+| `supply.js`   | 5        | 库存、投入品台账、统计       |
+| `system.js`   | 6        | 用户、角色、权限             |
+| `trace.js`    | 7        | 溯源码、溯源信息、检测报告   |
+| `trade.js`    | 9        | 订单、商品、客户             |
+
+- 会话有效期由 `src/utils/session.js` 统一管理：同时写入 `agri_token` 与 `agri_token_expires_at` 两个键，`DEFAULT_EXPIRES_IN = 7200`（2 小时），登录接口 A01 返回 `expiresIn` 时以其为准；读取时过期即清理，并把 `sessionExpired` 置位供登录页提示「登录已过期，请重新登录」。
+- 本地联调顺序：先起后端 `samp-server`（Spring Boot 3.2.5，端口 8080）与 MySQL（端口 3307，库名 `samp`），确认 `.env.development` 中 `VITE_USE_MOCK=false`，再 `npm run dev`（5173）。开发期 `/api` 由 Vite 代理到 `VITE_PROXY_TARGET`（默认 `http://127.0.0.1:8080`）。
+- 上传接口走 `VITE_UPLOAD_URL`（开发期 `/api/bff/v1/files/upload`），与业务接口同一 BFF 前缀。
 
 ## 构建产物
 
